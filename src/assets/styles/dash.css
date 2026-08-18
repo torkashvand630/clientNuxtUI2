@@ -1,0 +1,64 @@
+.dashBox {
+    background-color: var(--ui-color-neutral-300);
+    max-width: 100%;
+}
+
+.dark .dashBox {
+    background-color: var(--ui-color-neutral-900);
+}
+.dark.darkness .dashBox {
+    background-color: var(--ui-color-neutral-950);
+}
+
+.dashSideBar{
+    width: 300px;
+    height: 100%;
+    transition: width 0.3s;
+
+}
+.dashSideBarW0{
+    width: 0!important;
+
+
+    /*transition: width 3s, height 0.3s, background-color 2s, rotate 2s;*/
+}
+
+@media (max-width: 1000px) {
+    .dashSideBar {
+        display: none;
+    }
+
+    .DrawerBtn {
+        display: block;
+    }
+    .toggleSideBar{
+        display: none!important;
+    }
+}
+
+@media (min-width: 1000px) {
+    .dashSideBar {
+        display: block;
+    }
+
+    .DrawerBtn {
+        display: none !important;
+    }
+    .toggleSideBar{
+        display: block;
+    }
+}
+
+.tablePageHeder {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.createMeetForm button {
+    height: 40px;
+}
+
+.meetPage button {
+    height: 45px;
+}
