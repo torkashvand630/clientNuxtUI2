@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import Menu from 'primevue/menu'
-import Button from 'primevue/button'
-import type { MenuItem } from 'primevue/menuitem'
+import { computed } from 'vue'
+import type { DropdownMenuItem } from '@nuxt/ui'
 import { HugeiconsIcon, type IconArray } from '@hugeicons/vue'
+import { hugeIcon, MoreVerticalIcon } from '@/ui/icons'
 import ToolButton from './ToolButton.vue'
 import type { PeerPresence } from '@/room/simpleWb/types'
 import type { TransportState } from '@/room/simpleWb/core/transport'
@@ -55,32 +54,39 @@ const emit = defineEmits<{
   toggleTheme: []
 }>()
 
-const menu = ref<InstanceType<typeof Menu> | null>(null)
-
-const fileItems = computed<MenuItem[]>(() => [
-  {
-    label: 'Export as PNG',
-    icon: 'export-png',
-    command: () => emit('exportPng')
-  },
-  {
-    label: 'Export as JSON',
-    icon: 'export-json',
-    command: () => emit('exportJson')
-  },
-  { separator: true },
-  {
-    label: 'Import from JSON…',
-    icon: 'import',
-    command: () => emit('import')
-  },
-  { separator: true },
-  {
-    label: 'Clear board',
-    icon: 'clear',
-    disabled: props.objectCount === 0,
-    command: () => emit('clear')
-  }
+/**
+ * `UDropdownMenu` groups items with nested arrays and draws the separators
+ * itself, replacing the old PrimeVue `{ separator: true }` markers. Icons are
+ * HugeIcons data wrapped by `hugeIcon()` so Nuxt UI can render them directly.
+ */
+const fileItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    {
+      label: 'Export as PNG',
+      icon: hugeIcon(ExportImageIcon),
+      onSelect: () => emit('exportPng')
+    },
+    {
+      label: 'Export as JSON',
+      icon: hugeIcon(ExportJsonIcon),
+      onSelect: () => emit('exportJson')
+    }
+  ],
+  [
+    {
+      label: 'Import from JSON…',
+      icon: hugeIcon(ImportIcon),
+      onSelect: () => emit('import')
+    }
+  ],
+  [
+    {
+      label: 'Clear board',
+      icon: hugeIcon(DeleteIcon),
+      disabled: props.objectCount === 0,
+      onSelect: () => emit('clear')
+    }
+  ]
 ])
 
 function syncOtherViewportWithMe() {
@@ -189,43 +195,45 @@ const redoTooltip = computed(() =>
 
       <!-- Live roster: makes the cross-tab sync visible at a glance. -->
       <!--
-            <div
-              v-tooltip.bottom="connectionBadge.tooltip"
-              class="connection"
-              :class="`is-${connectionBadge.tone}`"
-              data-testid="connection-status"
-              role="status"
-              :aria-label="`Connection: ${connectionBadge.tooltip}`"
-            >
-              <span class="connection-dot" aria-hidden="true" />
-              <span class="connection-label">{{ connectionBadge.label }}</span>
-            </div>
+            <UTooltip :text="connectionBadge.tooltip" :content="{ side: 'bottom' }">
+              <div
+                class="connection"
+                :class="`is-${connectionBadge.tone}`"
+                data-testid="connection-status"
+                role="status"
+                :aria-label="`Connection: ${connectionBadge.tooltip}`"
+              >
+                <span class="connection-dot" aria-hidden="true" />
+                <span class="connection-label">{{ connectionBadge.label }}</span>
+              </div>
+            </UTooltip>
 
-            <div
-              v-tooltip.bottom="
+            <UTooltip
+              :text="
                 syncSupported
                   ? `${roster.length} participant${roster.length === 1 ? '' : 's'} connected`
                   : 'Tab sync unavailable in this browser'
               "
-              class="peers"
-              :class="{ 'is-offline': !syncSupported }"
+              :content="{ side: 'bottom' }"
             >
-              <HugeiconsIcon :icon="PeersIcon as IconArray" :size="16" :stroke-width="1.8" />
-              <ul class="peer-list">
-                <li
-                  v-for="person in roster.slice(0, 5)"
-                  :key="person.id"
-                  class="peer-avatar"
-                  :style="{ background: person.color }"
-                  :title="person.name"
-                >
-                  {{ person.name.charAt(0) }}
-                </li>
-                <li v-if="roster.length > 5" class="peer-avatar peer-avatar&#45;&#45;more">
-                  +{{ roster.length - 5 }}
-                </li>
-              </ul>
-            </div>
+              <div class="peers" :class="{ 'is-offline': !syncSupported }">
+                <HugeiconsIcon :icon="PeersIcon as IconArray" :size="16" :stroke-width="1.8" />
+                <ul class="peer-list">
+                  <li
+                    v-for="person in roster.slice(0, 5)"
+                    :key="person.id"
+                    class="peer-avatar"
+                    :style="{ background: person.color }"
+                    :title="person.name"
+                  >
+                    {{ person.name.charAt(0) }}
+                  </li>
+                  <li v-if="roster.length > 5" class="peer-avatar peer-avatar&#45;&#45;more">
+                    +{{ roster.length - 5 }}
+                  </li>
+                </ul>
+              </div>
+            </UTooltip>
 
             <span class="header-divider" aria-hidden="true" />
 
@@ -238,54 +246,51 @@ const redoTooltip = computed(() =>
             />
       -->
 
-<!--      <Button-->
+<!--      <UButton-->
 <!--          class="file-button"-->
-<!--          severity="secondary"-->
-<!--          size="small"-->
-<!--          aria-haspopup="true"-->
-<!--          aria-controls="file-menu"-->
+<!--          color="neutral"-->
+<!--          variant="subtle"-->
+<!--          size="sm"-->
 <!--          label="File"-->
-<!--          @click="menu?.toggle($event)"-->
 <!--      >-->
-<!--        <template #icon>-->
-<!--          <HugeiconsIcon :icon="ExportJsonIcon as IconArray" :size="16" :stroke-width="1.8" />-->
-<!--        </template>-->
-<!--      </Button>-->
-  <Button text  severity="secondary" rounded icon="pi pi-ellipsis-v" @click="menu?.toggle($event)" aria-haspopup="true"
-          aria-controls="overlay_menu_wb"/>
-      <Menu id="file-menu" ref="menu" :model="fileItems" :popup="true">
-        <template #start>
-          <div  class="actionPanel" style="margin-bottom: 10px">
-            <div v-if="!wbStore.loadError && !wbStore.tmpDisable"   style="padding: 10px;display: flex;align-items: center ; gap: 7px ">
-              <ToggleSwitch v-model="wbStore.syncMyViewportWithEditor" inputId="reverseLayout"  style="font-size: 10px"
-                            @click="syncMyViewportWithEditor"   />
-              <label for="reverseLayout"> {{ t('syncMyViewportWithEditor') }} </label>
+<!--        <HugeiconsIcon :icon="ExportJsonIcon as IconArray" :size="16" :stroke-width="1.8" />-->
+<!--      </UButton>-->
 
-            </div>
-            <div v-if="us.perm.board && !wbStore.loadError && !wbStore.tmpDisable"   style="padding: 10px;display: flex;align-items: center ; gap: 7px ">
-              <ToggleSwitch v-model="wbStore.syncOtherViewportWithMe" inputId="reverseLayout"  style="font-size: 10px"
-                            @click="syncOtherViewportWithMe"   />
-              <label for="reverseLayout"> {{ t('syncOtherViewportWithMe') }} </label>
+  <!-- The viewport switches used to live in PrimeVue's `#start` slot; Nuxt UI's
+       equivalent is `#content-top`, which renders above the item list. -->
+  <UDropdownMenu
+      :items="fileItems"
+      :content="{ side: 'bottom', align: 'end' }"
+      :ui="{ content: 'w-60 max-w-[95vw]' }"
+  >
+    <UButton
+        color="neutral"
+        variant="ghost"
+        square
+        class="rounded-full"
+        :icon="hugeIcon(MoreVerticalIcon)"
+        :disabled="wbStore.tmpDisable"
+        aria-haspopup="true"
+        aria-label="whiteboard menu"
+    />
 
-            </div>
-          </div>
-        </template>
-        <template #itemicon="{ item }">
-          <HugeiconsIcon
-              :icon="
-              (item.icon === 'export-png'
-                ? ExportImageIcon
-                : item.icon === 'export-json'
-                  ? ExportJsonIcon
-                  : item.icon === 'import'
-                    ? ImportIcon
-                    : DeleteIcon) as IconArray
-            "
-              :size="16"
-              :stroke-width="1.8"
-          />
-        </template>
-      </Menu>
+    <template #content-top>
+      <div class="actionPanel" style="margin-bottom: 10px">
+        <div v-if="!wbStore.loadError && !wbStore.tmpDisable" style="padding: 10px;display: flex;align-items: center ; gap: 7px ">
+          <USwitch v-model="wbStore.syncMyViewportWithEditor" id="syncMyViewportWithEditor" style="font-size: 10px"
+                   @click="syncMyViewportWithEditor" />
+          <label for="syncMyViewportWithEditor"> {{ t('syncMyViewportWithEditor') }} </label>
+
+        </div>
+        <div v-if="us.perm.board && !wbStore.loadError && !wbStore.tmpDisable" style="padding: 10px;display: flex;align-items: center ; gap: 7px ">
+          <USwitch v-model="wbStore.syncOtherViewportWithMe" id="syncOtherViewportWithMe" style="font-size: 10px"
+                   @click="syncOtherViewportWithMe" />
+          <label for="syncOtherViewportWithMe"> {{ t('syncOtherViewportWithMe') }} </label>
+
+        </div>
+      </div>
+    </template>
+  </UDropdownMenu>
 
 </template>
 

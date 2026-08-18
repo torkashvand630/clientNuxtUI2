@@ -15,7 +15,9 @@ const theme = ref<ThemeName>(initialTheme())
 function applyTheme(value: ThemeName): void {
   const root = document.documentElement
   root.dataset.theme = value
-  // PrimeVue's dark selector and our own CSS variables both key off this class.
+  // Our own whiteboard CSS variables key off this class. The app-wide dark mode
+  // is owned by Nuxt UI / `useUiLayout` (the `dark` class), so we deliberately
+  // do not touch that here.
   root.classList.toggle('app-dark', value === 'dark')
   document
     .querySelector('meta[name="theme-color"]')
