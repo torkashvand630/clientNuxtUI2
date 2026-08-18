@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import Select from 'primevue/select'
-import Slider from 'primevue/slider'
-import Popover from 'primevue/popover'
 import { HugeiconsIcon, type IconArray } from '@hugeicons/vue'
 import type { SelectionCapabilities, StyleState, ToolId } from '@/room/simpleWb/types'
 import { PaletteIcon, StyleIcon } from '../icons.ts'
@@ -88,8 +85,12 @@ const showEraser = computed(() => !hasSelection.value && props.tool === 'eraser'
 const showBrush = computed(() => !hasSelection.value && props.tool === 'brush')
 const showShapeWidth = computed(() => showStrokeWidth.value && !showBrush.value)
 
-const strokePopover = ref<InstanceType<typeof Popover> | null>(null)
-const fillPopover = ref<InstanceType<typeof Popover> | null>(null)
+/**
+ * Nuxt UI popovers are state driven (`v-model:open`) rather than imperative
+ * (PrimeVue's `popover.toggle($event)`), so the open state lives here.
+ */
+const strokeOpen = ref(false)
+const fillOpen = ref(false)
 
 function patch(next: Partial<StyleState>): void {
   emit('patch', next)
@@ -132,51 +133,54 @@ const heading = computed(() => {
     <div class="stylebar-controls app-scroll-x">
       <!-- Stroke / ink colour -->
       <div v-if="showStroke" class="control">
-
-        <button
-          id="stroke-swatch"
-          type="button"
-          class="swatch-trigger"
-          :aria-label="`Stroke colour ${style.stroke}`"
-          @click="strokePopover?.toggle($event)"
-        >
-          <span class="swatch-chip" :style="{ background: style.stroke }" />
+        <UPopover v-model:open="strokeOpen" :content="{ side: 'top', align: 'start' }">
+          <button
+            id="stroke-swatch"
+            type="button"
+            class="swatch-trigger"
+            :aria-label="`Stroke colour ${style.stroke}`"
+          >
+            <span class="swatch-chip" :style="{ background: style.stroke }" />
 <!--          <HugeiconsIcon :icon="PaletteIcon as IconArray" :size="13" :stroke-width="1.8" />-->
-        </button>
-        <Popover ref="strokePopover">
-          <div class="palette" role="group" aria-label="Stroke colour">
-            <button
-              v-for="color in SWATCHES"
-              :key="color"
-              type="button"
-              class="palette-chip"
-              :class="{ 'is-selected': style.stroke === color }"
-              :style="{ background: color }"
-              :aria-label="color"
-              @click="patch({ stroke: color })"
-            />
-          </div>
-          <label class="palette-custom">
-            <span>Custom</span>
-            <input
-              type="color"
-              :value="style.stroke"
-              @input="patch({ stroke: ($event.target as HTMLInputElement).value })"
-            />
-          </label>
-        </Popover>
+          </button>
+
+          <template #content>
+            <div class="palette-panel">
+              <div class="palette" role="group" aria-label="Stroke colour">
+                <button
+                  v-for="color in SWATCHES"
+                  :key="color"
+                  type="button"
+                  class="palette-chip"
+                  :class="{ 'is-selected': style.stroke === color }"
+                  :style="{ background: color }"
+                  :aria-label="color"
+                  @click="patch({ stroke: color })"
+                />
+              </div>
+              <label class="palette-custom">
+                <span>Custom</span>
+                <input
+                  type="color"
+                  :value="style.stroke"
+                  @input="patch({ stroke: ($event.target as HTMLInputElement).value })"
+                />
+              </label>
+            </div>
+          </template>
+        </UPopover>
       </div>
 
       <!-- Stroke width (shapes, lines, freehand) -->
       <div v-if="showShapeWidth" class="control">
 
-        <Select
-          input-id="stroke-width"
+        <USelect
+          id="stroke-width"
           class="style-control"
           :model-value="style.strokeWidth"
-          :options="strokeWidths"
-          option-label="label"
-          option-value="value"
+          :items="strokeWidths"
+          label-key="label"
+          value-key="value"
           @update:model-value="patch({ strokeWidth: $event })"
         />
       </div>
@@ -184,14 +188,14 @@ const heading = computed(() => {
       <!-- Brush width — replaces the stroke width while the brush is active -->
       <div v-if="showBrush" class="control">
 <!--        <label class="control-label" for="brush-width">Brush width</label>-->
-        <Select
-          input-id="brush-width"
+        <USelect
+          id="brush-width"
           class="style-control"
           data-testid="brush-width"
           :model-value="style.brushWidth"
-          :options="brushWidths"
-          option-label="label"
-          option-value="value"
+          :items="brushWidths"
+          label-key="label"
+          value-key="value"
           @update:model-value="patch({ brushWidth: $event })"
         />
       </div>
@@ -199,13 +203,13 @@ const heading = computed(() => {
       <!-- Dash pattern — a stroke concern, so it follows the width, not the colour -->
       <div v-if="showStrokeWidth" class="control">
 <!--        <label class="control-label" for="stroke-style">Line</label>-->
-        <Select
-          input-id="stroke-style"
+        <USelect
+          id="stroke-style"
           class="style-control"
           :model-value="style.strokeStyle"
-          :options="strokeStyles"
-          option-label="label"
-          option-value="value"
+          :items="strokeStyles"
+          label-key="label"
+          value-key="value"
           @update:model-value="patch({ strokeStyle: $event })"
         />
       </div>
@@ -224,63 +228,67 @@ const heading = computed(() => {
           >
             {{ style.fillEnabled ? 'On' : 'Off' }}
           </button>
-          <button
-            type="button"
-            class="swatch-trigger"
-            :disabled="!style.fillEnabled"
-            :aria-label="`Fill colour ${style.fill}`"
-            @click="fillPopover?.toggle($event)"
-          >
-            <span class="swatch-chip" :style="{ background: style.fill }" />
-          </button>
-        </div>
-        <Popover ref="fillPopover">
-          <div class="palette" role="group" aria-label="Fill colour">
+          <UPopover v-model:open="fillOpen" :content="{ side: 'top', align: 'start' }">
             <button
-              v-for="color in SWATCHES"
-              :key="color"
               type="button"
-              class="palette-chip"
-              :class="{ 'is-selected': style.fill === color }"
-              :style="{ background: color }"
-              :aria-label="color"
-              @click="patch({ fill: color, fillEnabled: true })"
-            />
-          </div>
-          <label class="palette-custom">
-            <span>Custom</span>
-            <input
-              type="color"
-              :value="style.fill"
-              @input="patch({ fill: ($event.target as HTMLInputElement).value, fillEnabled: true })"
-            />
-          </label>
-        </Popover>
+              class="swatch-trigger"
+              :disabled="!style.fillEnabled"
+              :aria-label="`Fill colour ${style.fill}`"
+            >
+              <span class="swatch-chip" :style="{ background: style.fill }" />
+            </button>
+
+            <template #content>
+              <div class="palette-panel">
+                <div class="palette" role="group" aria-label="Fill colour">
+                  <button
+                    v-for="color in SWATCHES"
+                    :key="color"
+                    type="button"
+                    class="palette-chip"
+                    :class="{ 'is-selected': style.fill === color }"
+                    :style="{ background: color }"
+                    :aria-label="color"
+                    @click="patch({ fill: color, fillEnabled: true })"
+                  />
+                </div>
+                <label class="palette-custom">
+                  <span>Custom</span>
+                  <input
+                    type="color"
+                    :value="style.fill"
+                    @input="patch({ fill: ($event.target as HTMLInputElement).value, fillEnabled: true })"
+                  />
+                </label>
+              </div>
+            </template>
+          </UPopover>
+        </div>
       </div>
 
       <!-- Text options -->
       <template v-if="showText">
         <div class="control">
 <!--          <label class="control-label" for="font-family">Font</label>-->
-          <Select
-            input-id="font-family"
+          <USelect
+            id="font-family"
             class="style-control font-select"
             :model-value="style.fontFamily"
-            :options="fontFamilies"
-            option-label="label"
-            option-value="value"
+            :items="fontFamilies"
+            label-key="label"
+            value-key="value"
             @update:model-value="patch({ fontFamily: $event })"
           />
         </div>
         <div class="control">
 <!--          <label class="control-label" for="font-size">Size</label>-->
-          <Select
-            input-id="font-size"
+          <USelect
+            id="font-size"
             class="style-control"
             :model-value="style.fontSize"
-            :options="fontSizes"
-            option-label="label"
-            option-value="value"
+            :items="fontSizes"
+            label-key="label"
+            value-key="value"
             @update:model-value="patch({ fontSize: $event })"
           />
         </div>
@@ -314,13 +322,13 @@ const heading = computed(() => {
       <!-- Eraser size -->
       <div v-if="showEraser" class="control">
 <!--        <label class="control-label" for="eraser-width">Eraser</label>-->
-        <Select
-          input-id="eraser-width"
+        <USelect
+          id="eraser-width"
           class="style-control"
           :model-value="style.eraserWidth"
-          :options="eraserWidths"
-          option-label="label"
-          option-value="value"
+          :items="eraserWidths"
+          label-key="label"
+          value-key="value"
           @update:model-value="patch({ eraserWidth: $event })"
         />
       </div>
@@ -331,7 +339,7 @@ const heading = computed(() => {
 <!--          {{ showBrush ? 'Brush opacity' : 'Opacity' }}-->
 <!--          <span class="control-value" data-testid="opacity-value">{{ opacityPercent }}%</span>-->
 <!--        </span>-->
-        <Slider
+        <USlider
           class="opacity-slider"
           data-testid="opacity-slider"
           :model-value="opacityPercent"
@@ -452,6 +460,11 @@ const heading = computed(() => {
 .opacity-slider {
   width: 100%;
   margin-block: 0.7rem 0.4rem;
+}
+
+/* Nuxt UI popovers ship no inner padding, so the palette provides its own. */
+.palette-panel {
+  padding: 0.65rem;
 }
 
 .palette {

@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import './styles/main.css'
 import {computed, onBeforeUnmount, onMounted, onUnmounted, reactive, ref, shallowRef, watch} from 'vue'
-import Toast from 'primevue/toast'
-import ConfirmDialog from 'primevue/confirmdialog'
-import {useToast} from 'primevue/usetoast'
-import {useConfirm} from 'primevue/useconfirm'
+import {useToast} from '@nuxt/ui/composables/useToast'
 
 import AppHeader from '@/room/simpleWb/components/AppHeader.vue'
 import LayerControls from '@/room/simpleWb/components/LayerControls.vue'
@@ -35,11 +32,10 @@ import {wbService} from "@/room/simpleWb/wbService.ts";
 import {useUsersStore} from "@/room/users/usersStore.ts";
 import ToolbarExtra from "@/room/simpleWb/components/ToolbarExtra.vue";
 import {useJoinStore} from "@/room/join/joinStore.ts";
-import { usePrimeLayout } from "src/stores/usePrimeLayout.js";
+import { useUiLayout } from "src/stores/useUiLayout.js";
 
-const  {isDarkMode} = usePrimeLayout();
+const  {isDarkMode} = useUiLayout();
 const toast = useToast()
-const confirm = useConfirm()
 const {theme, toggle: toggleTheme, set: setTheme} = useTheme()
 const wbStore = useSimpleWbStore()
 
@@ -217,10 +213,10 @@ function exportPng(): void {
   if (!instance) return
   if (objectCount.value === 0) {
     toast.add({
-      severity: 'warn',
-      summary: 'Nothing to export',
-      detail: 'Draw something first.',
-      life: 2600
+      color: 'warning',
+      title: 'Nothing to export',
+      description: 'Draw something first.',
+      duration: 2600
     })
     return
   }
@@ -229,7 +225,7 @@ function exportPng(): void {
  // const background = theme.value === 'dark' ? '#111827' : '#ffffff'
   const background = isDarkMode.value ? '#111827' : '#ffffff'
   download(instance.exportPNG(2, background), `whiteboard-${stamp()}.png`)
-  toast.add({severity: 'success', summary: 'PNG exported', life: 2200})
+  toast.add({color: 'success', title: 'PNG exported', duration: 2200})
 }
 
 function exportJson(): void {
@@ -240,7 +236,7 @@ function exportJson(): void {
   download(url, `whiteboard-${stamp()}.json`)
   // Revoke on the next tick so the click has definitely been processed.
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-  toast.add({severity: 'success', summary: 'JSON exported', life: 2200})
+  toast.add({color: 'success', title: 'JSON exported', duration: 2200})
 }
 
 function pickFile(): void {
@@ -258,32 +254,35 @@ async function onFileChosen(event: Event): Promise<void> {
     const count = await board.value.importJSON(await file.text())
     board.value.fitToContent()
     toast.add({
-      severity: 'success',
-      summary: 'Board imported',
-      detail: `${count} object${count === 1 ? '' : 's'} loaded.`,
-      life: 3000
+      color: 'success',
+      title: 'Board imported',
+      description: `${count} object${count === 1 ? '' : 's'} loaded.`,
+      duration: 3000
     })
   } catch (error) {
     toast.add({
-      severity: 'error',
-      summary: 'Import failed',
-      detail: error instanceof Error ? error.message : 'The file could not be read.',
-      life: 5000
+      color: 'error',
+      title: 'Import failed',
+      description: error instanceof Error ? error.message : 'The file could not be read.',
+      duration: 5000
     })
   }
 }
 
+/**
+ * Nuxt UI has no imperative confirm service (PrimeVue's `useConfirm`), so the
+ * confirmation is a `UModal` driven by this flag.
+ */
+const clearConfirmOpen = ref(false)
+
 function clearBoard(): void {
   if (!useUsersStore().me.permission?.board) return
-  confirm.require({
-    header: 'Clear the board?',
-    message: `This removes all ${objectCount.value} objects for everyone. You can undo it.`,
-    acceptLabel: 'Clear',
-    rejectLabel: 'Cancel',
-    acceptProps: {severity: 'danger'},
-    rejectProps: {severity: 'secondary', outlined: true},
-    accept: () => void board.value?.clearBoard()
-  })
+  clearConfirmOpen.value = true
+}
+
+function confirmClearBoard(): void {
+  clearConfirmOpen.value = false
+  void board.value?.clearBoard()
 }
 
 /* ------------------------------------------------------------------ */
@@ -422,8 +421,20 @@ onBeforeUnmount(() => {
           @change="onFileChosen"
       />
 
-      <!--        <Toast position="top-center" />-->
-      <!--        <ConfirmDialog />-->
+      <!-- Toasts render globally through `UApp` in App.vue, so no local
+           `<Toast />` outlet is needed any more. -->
+      <UModal v-model:open="clearConfirmOpen" title="Clear the board?">
+        <template #body>
+          <p>This removes all {{ objectCount }} objects for everyone. You can undo it.</p>
+        </template>
+
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton color="neutral" variant="outline" label="Cancel" @click="clearConfirmOpen = false" />
+            <UButton color="error" label="Clear" @click="confirmClearBoard" />
+          </div>
+        </template>
+      </UModal>
     </div>
   </div>
 

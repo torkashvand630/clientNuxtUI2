@@ -6,7 +6,11 @@ import type { IconArray } from '@hugeicons/vue'
  * A single square icon button used throughout the chrome.
  *
  * Touch targets are 40px (44px on coarse pointers) to stay comfortable on
- * phones, which is why this isn't just a PrimeVue Button with an icon slot.
+ * phones, which is why the local `.tool-button` sizing wins over the default
+ * Nuxt UI `UButton` padding.
+ *
+ * The tooltip is a Nuxt UI `UTooltip` (the PrimeVue `v-tooltip` directive is
+ * gone), and the glyph comes from `@hugeicons/core-free-icons`.
  */
 const props = withDefaults(
   defineProps<{
@@ -33,18 +37,22 @@ const tooltip = () => {
 </script>
 
 <template>
-  <button
-    v-tooltip.bottom="{ value: tooltip(), showDelay: 400 }"
-    type="button"
-    class="tool-button"
-    :class="{ 'is-active': active }"
-    :disabled="disabled"
-    :aria-label="label"
-    :aria-pressed="active"
-    @click="$emit('click')"
-  >
-    <HugeiconsIcon :icon="icon" :size="18" :stroke-width="1.7" />
-  </button>
+  <UTooltip :text="tooltip()" :delay-duration="400" :content="{ side: 'bottom' }">
+    <UButton
+      type="button"
+      color="neutral"
+      variant="ghost"
+      square
+      class="tool-button"
+      :class="{ 'is-active': active }"
+      :disabled="disabled"
+      :aria-label="label"
+      :aria-pressed="active"
+      @click="$emit('click')"
+    >
+      <HugeiconsIcon :icon="icon" :size="18" :stroke-width="1.7" />
+    </UButton>
+  </UTooltip>
 </template>
 
 <style scoped>

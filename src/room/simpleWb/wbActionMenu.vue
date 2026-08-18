@@ -9,18 +9,22 @@ import fullscreen from "src/room/component/fullScreen/fullscreen.ts";
 import IconMax from "src/assets/icon/iconMax.vue";
 import {useUsersStore} from "src/room/users/usersStore.ts";
 import wbViewport from "src/room/wbBridge/wbViewport.js";
+import { hugeIcon, MoreVerticalIcon } from "src/ui/icons";
 
 const us=useUsersStore();
 const t = useLocalStore().get;
 const wbStore = useSimpleWbStore();
 
+/**
+ * Nuxt UI popovers are state driven, so the open flag lives here instead of the
+ * imperative `menu.value.toggle(event)` PrimeVue's `Menu` used to expose.
+ */
+const open = ref(false);
 
-const menu = ref();
-const toggle = (event) => {
-  if(wbStore.tmpDisable) return;
-  console.log(event);
-  menu.value.toggle(event);
-};
+function onOpenChange(value) {
+  // The whole menu is meaningless while the board is temporarily disabled.
+  open.value = wbStore.tmpDisable ? false : value;
+}
 
 function syncOtherViewportWithMe() {
  // wbStore.syncOtherViewportWithMe = !wbStore.syncOtherViewportWithMe;
@@ -38,34 +42,48 @@ async function syncMyViewportWithEditor() {
 
 <template>
 
-  <Button text  severity="secondary" rounded icon="pi pi-ellipsis-v" @click="toggle" aria-haspopup="true"
-          aria-controls="overlay_menu_wb"/>
-  <Menu v-if="!wbStore.tmpDisable " ref="menu" id="overlay_menu_wb"   :popup="true" style="margin-top: .2rem" >
-    <template #start>
-      <div style="padding: 4px;margin-bottom: 0" class="!mb-0">
+  <UPopover
+      :open="open"
+      :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
+      :ui="{ content: 'w-64 max-w-[95vw]' }"
+      @update:open="onOpenChange"
+  >
+    <UButton
+        color="neutral"
+        variant="ghost"
+        square
+        class="rounded-full"
+        :icon="hugeIcon(MoreVerticalIcon)"
+        :disabled="wbStore.tmpDisable"
+        aria-haspopup="true"
+        aria-label="whiteboard menu"
+    />
+
+    <template #content>
+      <div v-if="!wbStore.tmpDisable" id="overlay_menu_wb" style="padding: 4px;margin-bottom: 0" class="!mb-0">
         <div  class="actionPanel" style="margin-bottom: 10px">
           <div v-if="!wbStore.loadError && !wbStore.tmpDisable"   style="padding: 10px;display: flex;align-items: center ; gap: 7px ">
-            <ToggleSwitch v-model="wbStore.syncMyViewportWithEditor" inputId="reverseLayout"  style="font-size: 10px"
-                          @click="syncMyViewportWithEditor"   />
-            <label for="reverseLayout"> {{ t('syncMyViewportWithEditor') }} </label>
+            <USwitch v-model="wbStore.syncMyViewportWithEditor" id="syncMyViewportWithEditor"  style="font-size: 10px"
+                     @click="syncMyViewportWithEditor"   />
+            <label for="syncMyViewportWithEditor"> {{ t('syncMyViewportWithEditor') }} </label>
 
           </div>
           <div v-if="us.perm.board && !wbStore.loadError && !wbStore.tmpDisable"   style="padding: 10px;display: flex;align-items: center ; gap: 7px ">
-            <ToggleSwitch v-model="wbStore.syncOtherViewportWithMe" inputId="reverseLayout"  style="font-size: 10px"
-                          @click="syncOtherViewportWithMe"   />
-            <label for="reverseLayout"> {{ t('syncOtherViewportWithMe') }} </label>
+            <USwitch v-model="wbStore.syncOtherViewportWithMe" id="syncOtherViewportWithMe"  style="font-size: 10px"
+                     @click="syncOtherViewportWithMe"   />
+            <label for="syncOtherViewportWithMe"> {{ t('syncOtherViewportWithMe') }} </label>
 
           </div>
         </div>
-<!--        <Button  @click="manager.exportPng()"   size="small"-->
+<!--        <UButton  @click="manager.exportPng()"   size="sm"-->
 <!--                   :label="t('exportPng')"-->
-<!--                 severity="secondary"  fluid aised-->
+<!--                 color="neutral" variant="subtle" block-->
 <!--                :disabled="wbStore.tmpDisable || wbStore.tmpDisableExportPng"-->
-<!--                icon="pi pi-download" >-->
-<!--        </Button>-->
+<!--                :icon="piIcon('download')" >-->
+<!--        </UButton>-->
       </div>
     </template>
-  </Menu>
+  </UPopover>
 </template>
 
 <style scoped>
